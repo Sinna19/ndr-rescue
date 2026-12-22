@@ -106,7 +106,8 @@ export class Store {
 
   /** The row is written before the TMS call, so a crash mid-call is retried later with the same key. */
   queueAction(c: Conversation, action: WriteAction, body: unknown, idem: string): Action {
-    this.run(`INSERT OR IGNORE INTO actions (conversation_id,awb,action,body,idem,status,at) VALUES (?,?,?,?,?,'pending',?)`, c.id, c.awb, action, JSON.stringify(body), idem, now());
+    this.run(`INSERT INTO actions (conversation_id,awb,action,body,idem,status,at) VALUES (?,?,?,?,?,'pending',?)
+      ON CONFLICT(idem) DO UPDATE SET body=excluded.body, status='pending', error=NULL WHERE status='rejected'`, c.id, c.awb, action, JSON.stringify(body), idem, now());
     return this.one<Action>('SELECT * FROM actions WHERE idem=?', idem)!;
   }
   finishAction(aid: number, status: Action['status'], error: string | null = null) { this.run('UPDATE actions SET status=?,error=? WHERE id=?', status, error, aid); }
