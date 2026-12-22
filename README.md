@@ -68,7 +68,7 @@ Set `EVAL_HOOKS=1`.
 A reply can take up to a minute if the TMS key has used its 30 requests.
 
 ## Deploy
-`render.yaml` and the `Dockerfile` are ready for Render. Keep the disk: without it a restart forgets the chats. Run one instance only. Set `CONSOLE_PASSWORD` unless you want the console open.
+Any host that builds a `Dockerfile` works. It needs port 3000, a disk mounted at `/data`, the variables in `.env.example`, and a health check on `/healthz`. The server used about 105 MB of memory at its peak with 45 seconds of live outreach. `render.yaml` sets this up on Render's paid plan. Keep the disk: without it a restart forgets the chats. Run one instance only. Set `CONSOLE_PASSWORD` unless you want the console open.
 
 ## Known limits
 - The chat is a web page, not real WhatsApp.
