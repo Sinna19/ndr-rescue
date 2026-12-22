@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "eval": "node --disable-warning=ExperimentalWarning eval/run.ts",
-    "simulate": "node scripts/simulate.ts"
+    "eval:heldout": "node --disable-warning=ExperimentalWarning eval/heldout.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",

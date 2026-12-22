@@ -37,8 +37,9 @@ export function detectLang(raw: string): Lang | undefined {
   const words = raw.match(/[a-z']+/gi) ?? [];
   const ta = raw.match(TANGLISH)?.length ?? 0, hing = raw.match(HINGLISH)?.length ?? 0;
   if (ta && ta >= hing) return 'ta';
-  // "do" alone is also English ("I do not want it").
-  if (hing > (/\bdo\b/i.test(raw) ? 1 : 0)) return 'hinglish';
+  // "do" is Hindi for "give" but also English ("I do not want it").
+  const englishDo = /\b(i|we|you|to|can|please) do\b|\bdo (not|you|i|we|it|this|that)\b/i.test(raw);
+  if (hing > (englishDo ? 1 : 0)) return 'hinglish';
   if (words.length >= 2 && !/^(ok|okay|stop|hi|hello|upi)$/i.test(words.join(' '))) return 'en';
   return undefined;
 }
@@ -117,15 +118,17 @@ function parseSlot(t: string): { slot?: Slot; anySlot?: boolean } {
 const PLACE = /\b(flat|house|h\.? ?no|door|plot|apartments?|apts?|building|bldg|tower|block|floor|sector|street|st|road|rd|lane|gali|galli|cross|\d+(?:st|nd|rd|th)? main|main (?:road|rd)|nagar|colony|society|residency|enclave|vihar|extension|layout|phase|marg|chowk|mohalla|makaan|makan|ghar number|ghar no|bunglow|villa)\b|मकान|गली|सड़क|नगर|कॉलोनी|फ्लैट|फ़्लैट|தெரு|நகர்|வீட்டு எண்|சாலை|பிளாட்/i;
 const PIN_WORD = /(?:pin ?-?code|pin|postal code|zip|पिनकोड|पिन कोड|पिन|பின்கோடு|பின் கோடு|அஞ்சல் குறியீடு)/i;
 
+const PHONE = /(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/g;
+
 /** Could this text hold a postal address? Errs towards yes: such text is never sent to the LLM. */
 export function looksLikeAddress(raw: string): boolean {
-  const t = normalize(raw);
+  const t = normalize(raw).replace(PHONE, ' ');
   return PLACE.test(t) || PIN_WORD.test(t) || /(?<!\d)\d{3} ?\d{3}(?!\d)/.test(t) || /\blandmark\b|\bnear\b|\bopposite\b|ke (paas|pass|samne)|के (पास|सामने)|அருகில்|எதிரில்/i.test(t)
     || /[a-z]?[-/]?\d+[a-z]?\s*,\s*\S+/i.test(t);
 }
 
 export function parseAddress(raw: string, expecting: string | null): Address | undefined {
-  let t = normalize(raw).replace(/(?:\+?91[\s-]?)?(?<!\d)[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, ' ');
+  let t = normalize(raw).replace(PHONE, ' ');
   const out: Address = {};
   const inAddress = expecting === 'address' || expecting === 'house' || expecting === 'landmark' || expecting === 'pincode';
 
@@ -153,24 +156,30 @@ export function parseAddress(raw: string, expecting: string | null): Address | u
       t += `, ${words.slice(0, -2).join(' ')}`;
       lm = tail;
     }
-    if (lm) out.landmark = lm;
+    // "koi landmark nahi hai" is an answer, not a landmark called "nahi".
+    if (/^(nahi+n?|nai|no|none|nothing|not)\b|^(नहीं|இல்லை)/i.test(lm) || /\bno landmark/i.test(t + m[0])) lm = '';
+    out.landmark = lm;
   }
 
   // What is left, minus the lead-in and any sentence that is about something else, is line 1.
   t = t.replace(/^.*?(?:full address|correct address|new address|right address|sahi (?:pata|address)|address|पता|முகவரி)\s*(?:is|hai|:|-|है)\s*(?!(?:wrong|galat|not|गलत|incomplete|missing)\b)/i, '')
     .replace(/^.*?(?:missing(?: tha| hai)?|wrong|galat(?: hai| tha)?|incorrect|incomplete|गलत(?: है| था)?|தவறு)\s*[.।:,!-]\s*/i, '')
     .replace(/^\s*(?:it is|it's|its|yeh hai|ye hai|यह है)\s+/i, '');
-  const keep = t.split(/(?<=\S{4,})[.!?।]\s+|\n/).filter((s) => PLACE.test(s) || /\d/.test(s) || inAddress);
+  const keep = t.split(/(?<=\S{4,}|[,\s])[.!?।]\s+|\n/).filter((s) => PLACE.test(s) || /\d/.test(s) || (inAddress && !parseDay(s.toLowerCase()) && !parseSlot(s.toLowerCase()).slot));
   const parts = keep.join(', ').split(',').map((s) => clean(s.replace(/[.।]+$/, '').replace(new RegExp(`\\b${PIN_WORD.source}\\b\\s*[:-]?\\s*$`, 'i'), '')))
     .filter((s) => s && !CITIES.test(s) && !/^(sorry|yes|haan|pin|and|aur|ok|please|hai|है|மன்னிக்கவும்|माफ़ कीजिए|माफ कीजिए|it is|deliver|the)$/i.test(s));
   let line = parts.join(', ');
   // "kal shaam bhej dijiye makaan 12, Gandhi Nagar": drop the request in front of the address.
+  const timed = (s: string) => { // "12/4 MG Road" is a house number, not 12 April
+    const x = s.toLowerCase().replace(/\b\d+\/\d+\s*(?=[a-z]|$)/, '');
+    return Boolean(parseDay(x) || parseSlot(x).slot);
+  };
   const at = line.search(PLACE);
-  if (at > 0 && (parseDay(line.slice(0, at).toLowerCase()) || parseSlot(line.slice(0, at).toLowerCase()).slot)) line = line.slice(at);
-  const other = parseDay(line.toLowerCase()) || parseSlot(line.toLowerCase()).slot;
+  if (at > 0 && timed(line.slice(0, at))) line = line.slice(at);
+  const other = timed(line);
   if (line && ((PLACE.test(line) && (inAddress || /\d/.test(line))) || (/\d/.test(line) && !other && (inAddress || out.pincode || out.badPincode || out.landmark)))) out.line1 = line;
   else if (line && !other && expecting === 'address' && (out.pincode || out.landmark) && line.length > 5 && !/\b(sorry|address|galat|wrong)\b/i.test(line)) out.line1 = line;
-  else if (line && !other && expecting === 'landmark' && !out.landmark && !out.pincode && !out.badPincode && !yesNo(line.toLowerCase()).yes && !yesNo(line.toLowerCase()).no) out.landmark = line;
+  else if (line && !other && expecting === 'landmark' && out.landmark === undefined && !out.pincode && !out.badPincode && !yesNo(line.toLowerCase()).yes && !yesNo(line.toLowerCase()).no) out.landmark = line;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -214,6 +223,8 @@ export function understandRules(raw: string, expecting: string | null = null): U
 
   if (strongRto && !(discount && /पैसे वापस|பணத்தை|paise wapas/.test(t) && !/\b(cancel|return)|रद्द/.test(t)) || (weakRto && !u.day)) u.rto = true;
   if (/\b(want it|i want|need it|chahiye|deliver|bhej ?(do|dijiye|dena)|send it|aa jao|venum)\b|चाहिए|भेज (दो|दीजिए)|வேண்டும்|அனுப்பு/.test(t) && !u.rto && !weakRto && !u.offtopic) u.wantsIt = true;
+  // "haan bhej do" answers whatever we just asked, including "shall I send it back?".
+  if (expecting === 'confirm' && !/\b(want|need|chahiye|venum)\b|चाहिए|வேண்டும்/.test(t)) u.wantsIt = undefined;
 
   u.addressOk = /address (toh? |bhi )?(is |hai )?(already )?(the )?(correct|right|fine|same|ok|sahi|theek)|same address|address wahi|sahi address hai|पता (तो )?(सही|वही|ठीक)|முகவரி (சரி|அதே)/.test(t) && !/not (correct|right)|sahi nahi|सही नहीं|சரியில்லை/.test(t) || undefined;
   if (!u.addressOk && !u.rto) u.address = parseAddress(raw, expecting);

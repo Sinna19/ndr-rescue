@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { brandConfig, config, type Allowed, type Lang } from './config.ts';
 import type { Action, Conversation, Source, State, Store } from './db.ts';
-import { log, mask, type Known } from './pii.ts';
+import { log, type Known } from './pii.ts';
 import { say } from './replies.ts';
 import { actionable, type Understanding } from './rules.ts';
 import { dayProblem, now, suggestDay, type Slot } from './time.ts';
@@ -202,7 +202,7 @@ export class Agent {
     const a = u.address;
     if (a) {
       if (a.line1) d.line1 = s.expecting === 'house' && d.line1 && !d.line1.includes(a.line1) ? `${a.line1}, ${d.line1}` : a.line1;
-      if (a.landmark) d.landmark = a.landmark;
+      if (a.landmark !== undefined) d.landmark = a.landmark;
       if (a.badPincode) { d.pincode = undefined; s.pending = null; s.expecting = 'pincode'; this.store.event(c.awb, 'PINCODE_REJECTED', 'not 6 digits'); return say.badPincode(l, a.badPincode); }
       if (a.pincode) {
         const p = await this.checkPincode(c, a.pincode);
@@ -326,7 +326,7 @@ export class Agent {
       }
       const shipment = await tms.write(c.awb, a.action, body, a.idem);
       if (a.action === 'reattempt' && (shipment.next_attempt?.date !== body.date || shipment.next_attempt?.slot !== body.slot)) return finish({ kind: 'rejected', code: 'BOOKED_DIFFERENTLY' });
-      return finish({ kind: 'ok', shipment }, a.action === 'reattempt' ? `${body.date} ${body.slot}` : a.action === 'address' ? mask(`pincode ${body.pincode}`) : '');
+      return finish({ kind: 'ok', shipment }, a.action === 'reattempt' ? `${body.date} ${body.slot}` : '');
     } catch (e) {
       if (e instanceof TmsRejected) return finish({ kind: 'rejected', code: e.code });
       log('tms_deferred', { awb: c.awb, action: a.action, why: (e as Error).message });
@@ -351,7 +351,7 @@ export class Agent {
         if (w.code === 'OPTED_OUT') { c.status = 'opted_out'; c.outcome = 'opted_out'; return []; }
         return [...out, this.handover(c, `TMS refused ${a.action}: ${w.code}`)];
       }
-      if (a.action === 'address') { s.done.address = true; c.outcome = 'address_update'; out.push(say.addressSaved(l)); }
+      if (a.action === 'address') { s.done.address = [body.line1, body.landmark, `${body.city} ${body.pincode}`].filter(Boolean).join(', '); c.outcome = 'address_update'; out.push(say.addressSaved(l)); }
       if (a.action === 'payment-mode') { s.done.prepaid = true; c.outcome = 'prepaid'; out.push(say.prepaidSaved(l, w.shipment?.payment_link)); }
       if (a.action === 'rto') { s.done.rto = true; c.outcome = 'rto'; c.status = 'returned'; c.resolved_at = now(); out.push(say.returned(l)); }
       if (a.action === 'reattempt') {

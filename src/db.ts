@@ -15,7 +15,7 @@ export interface State {
   pending: 'rto' | 'fix' | null;           // waiting for a yes/no on the draft
   suggestDay?: string;                     // an alternative day we offered
   expecting: 'opening' | 'address' | 'house' | 'pincode' | 'landmark' | 'day' | 'slot' | 'confirm' | null;
-  done: { address?: boolean; prepaid?: boolean; reattempt?: { day: string; slot: Slot }; rto?: boolean };
+  done: { address?: string; prepaid?: boolean; reattempt?: { day: string; slot: Slot }; rto?: boolean };
   addressOk?: boolean;
   confused: number;
 }
@@ -156,7 +156,7 @@ export class Store {
       returned: n((r) => r.status === 'returned'), needs_human: n((r) => r.status === 'needs_human'), opted_out: n((r) => r.status === 'opted_out'),
       median_minutes_to_resolve: median(rows.filter((r) => r.resolved_at).map((r) => r.resolved_at - r.created_at)),
       median_minutes_failure_to_contact: median(rows.map((r) => r.created_at - Date.parse(r.failed_at)).filter((x) => x >= 0)),
-      llm_cost_inr: Math.round(inr * 100) / 100, cost_per_rescue_inr: rescued ? Math.round((inr / rescued) * 100) / 100 : null,
+      llm_cost_inr: Math.round(inr * 100) / 100, cost_per_rescue_inr: rescued && inr ? Math.round((inr / rescued) * 100) / 100 : null,
       outcomes, backlog: this.backlog(),
     };
   }
