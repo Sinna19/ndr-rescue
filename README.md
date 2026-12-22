@@ -68,7 +68,13 @@ Set `EVAL_HOOKS=1`.
 A reply can take up to a minute if the TMS key has used its 30 requests.
 
 ## Deploy
-Any host that builds a `Dockerfile` works. It needs port 3000, a disk mounted at `/data`, the variables in `.env.example`, and a health check on `/healthz`. The server used about 105 MB of memory at its peak with 45 seconds of live outreach. `render.yaml` sets this up on Render's paid plan. Keep the disk: without it a restart forgets the chats. Run one instance only. Set `CONSOLE_PASSWORD` unless you want the console open.
+**Azure:** open [Cloud Shell](https://shell.azure.com) in Bash and run the line below. It creates one small VM with HTTPS and asks for the Groq key.
+```bash
+curl -fsSL https://raw.githubusercontent.com/Sinna19/ndr-rescue/main/deploy/azure.sh -o azure.sh && bash azure.sh
+```
+We use a VM, not App Service, because App Service keeps files on a network drive, where SQLite is prone to locking errors.
+
+**Elsewhere:** Any host that builds a `Dockerfile` works. It needs port 3000, a disk mounted at `/data`, the variables in `.env.example`, and a health check on `/healthz`. The server used about 105 MB of memory at its peak with 45 seconds of live outreach. `render.yaml` sets this up on Render's paid plan. Keep the disk: without it a restart forgets the chats. Run one instance only. Set `CONSOLE_PASSWORD` unless you want the console open.
 
 ## Known limits
 - The chat is a web page, not real WhatsApp.
