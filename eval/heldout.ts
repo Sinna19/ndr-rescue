@@ -71,10 +71,39 @@ const cases: [string, string, string[], Want][] = [
   [FD, 'hinglish', ['2 din baad subah', 'haan'], { book: [2, 'morning'] }],
 ];
 
+// Second set, written after the rules were tuned on the first and before the LLM was run on it.
+const fresh: typeof cases = [
+  [NR, 'en', ['was in a meeting, could you try again the day after tmrw post lunch', 'yep'], { book: [2, 'afternoon'] }],
+  [NR, 'en', ['Not tomorrow, I am travelling. Day after is good, before 11', 'yes'], { book: [2, 'morning'] }],
+  [NR, 'en', ['my kid had the phone sorry!! drop it off tmrw nite around 7', 'yes'], { book: [1, 'evening'] }],
+  [NR, 'en', ['the guy never even rang the bell. send him again tomorrow after 5', 'yes that is right'], { book: [1, 'evening'] }],
+  [NR, 'hinglish', ['kal toh main bahar tha, ab parso subah bhijwa dena', 'haan'], { book: [2, 'morning'] }],
+  [NR, 'hinglish', ['bhai office me tha, kal lunch ke baad aa sakte ho kya', 'haan ji'], { book: [1, 'afternoon'] }],
+  [NR, 'hinglish', ['ab nahi chahiye yaar, dusri jagah se le liya', 'haan'], { rto: true }],
+  [NR, 'hi', ['कल मैं बाहर था, परसों सुबह ले आइए', 'जी हाँ'], { book: [2, 'morning'] }],
+  [NR, 'hi', ['अब मन नहीं है, लौटा दीजिए', 'हाँ'], { rto: true }],
+  [NR, 'ta', ['நேற்று வெளியூர் போயிருந்தேன், நாளைக்கு சாயங்காலம் கொண்டு வாங்க', 'ஆமாம்'], { book: [1, 'evening'] }],
+  [NR, 'ta', ['naalaikku kaalaila vaanga', 'aama'], { book: [1, 'morning'] }],
+  [RF, 'en', ['this must be some mistake, nobody at my place bought anything', 'yes'], { rto: true }],
+  [RF, 'en', ['my husband sent the guy away by mistake. we do need it, tomorrow evening', 'yes'], { book: [1, 'evening'] }],
+  [RF, 'en', ['knock 200 rupees off and I take it'], { none: true }],
+  [RF, 'hinglish', ['maine toh kuch mangwaya hi nahi', 'haan'], { rto: true }],
+  [RF, 'hinglish', ['box phata hua tha isliye nahi liya. naya bhejo toh kal shaam ko le lunga', 'haan'], { book: [1, 'evening'] }],
+  [RF, 'ta', ['நான் இதை வாங்கவே இல்லை, எடுத்துட்டு போங்க', 'ஆம்'], { rto: true }],
+  [CD, 'en', ['had no change that day. can i just scan and pay instead', 'yes'], { prepaid: true }],
+  [CD, 'hinglish', ['atm band tha. kal dopahar tak paise nikal lunga, tab aa jana', 'haan'], { book: [1, 'afternoon'] }],
+  [CD, 'hi', ['परसों शाम तक पैसे आ जाएंगे, तब आइए', 'हाँ'], { book: [2, 'evening'] }],
+  [FD, 'en', ['make it thursday, first half', 'yes'], { book: [2, 'morning'] }],
+  [FD, 'hinglish', ['shaadi me hu, parso raat tak wapas aaunga, tab dena', 'haan'], { book: [2, 'evening'] }],
+  [NR, 'en', ['please take me off this list, I do not want these texts'], { stop: true }],
+  [NR, 'hinglish', ['mujhe kisi insan se baat karwa do please'], { human: true, none: true }],
+];
+
+const wanted = process.argv.includes('--first') ? cases : process.argv.includes('--fresh') ? fresh : [...cases, ...fresh];
 const store = new Store(':memory:'), mock = await mockTms({ error500: 0.1, loseWrites: 0.2 });
 const agent = new Agent(store, new Tms('k', { baseUrl: mock.url, limiter: new RateLimiter({ live: 1e9, background: 1e9 }), baseDelayMs: 1, attempts: 12 }), evalLlm);
-let good = 0;
-for (const [reason, lang, turns, w] of cases) {
+const score = new Map([[cases, 0], [fresh, 0]]);
+for (const [reason, lang, turns, w] of wanted) {
   const n = mock.add({ reason_code: reason, customer: { name: 'Test Customer', phone: '9167021521', preferred_language: lang } }), c = await agent.start(n, 'eval');
   const chat: string[] = [];
   for (const t of turns) chat.push(`> ${t}`, ...(await agent.receive(c.id, t)));
@@ -88,9 +117,11 @@ for (const [reason, lang, turns, w] of cases) {
   if (s.opted_out !== Boolean(w.stop)) bad.push(`opted out ${s.opted_out}`);
   if (w.human && end.status !== 'needs_human') bad.push(`status ${end.status}, wanted a person`);
   if (mock.count(n.awb, 'REATTEMPT_SCHEDULED') > 1) bad.push('double booked');
-  if (bad.length) console.log(`MISS ${reason}/${lang}: ${bad.join('; ')}\n   ${chat.join('\n   ')}`); else good++;
+  if (bad.length) console.log(`MISS ${reason}/${lang}: ${bad.join('; ')}\n   ${chat.join('\n   ')}`); else { const set = fresh.some((f) => f[2] === turns) ? fresh : cases; score.set(set, score.get(set)! + 1); }
 }
 await mock.close();
-console.log(`Held-out: ${good}/${cases.length} (${label})`);
+const total = score.get(cases)! + score.get(fresh)!;
+if (wanted !== fresh) console.log(`Held-out, first set:  ${score.get(cases)}/${cases.length} (${label})`);
+if (wanted !== cases) console.log(`Held-out, second set: ${score.get(fresh)}/${fresh.length} (${label})`);
 if (callReport()) console.log(callReport());
-if (good < cases.length) process.exitCode = 1;
+if (total < wanted.length) process.exitCode = 1;

@@ -46,14 +46,19 @@ npm run eval
 npm run eval:heldout
 ```
 
-Results with the **rules only** (no LLM), against a mock TMS that fails 10% of calls and loses 20% of write responses:
+Tested on 22 December against a mock TMS that fails 10% of calls and loses 20% of write responses:
 
-| Set | Score | Read it as |
-|---|---|---|
-| 300 pilot conversations | 300/300 | Not independent: the rules were written after reading these |
-| 54 new phrasings | 50/54 on the first run, 54/54 after fixes | The first-run score is the fairer one |
+| Set | Rules only | With gpt-oss-120b | Read it as |
+|---|---|---|---|
+| 24 unseen phrasings, first run | 16/24 | **24/24** | The fairest comparison: neither was tuned on them |
+| 54 earlier phrasings, first run | 50/54 | 52/54 | Both now pass all 54 after fixes, so this set is no longer unseen |
+| 300 pilot conversations | 300/300 | 14/14 on a sample | Not independent: the rules were written after reading these |
 
-Results with the LLM switched on: _run `npm run eval` with a key and add them here_.
+We wrote both unseen sets ourselves, so real customers will score lower. After these runs one line about "after office" was added to the prompt; rerun both sets with a key to confirm.
+
+**Cost:** about ₹0.03 per message read, and ₹0.06 per booked re-attempt on the 14-case sample (list price, ₹90 to the dollar, AI only).
+
+**Quota:** Groq's free plan allows 100 calls a day and 8,000 tokens a minute. Past that, the rules answer. Use a paid plan for a pilot.
 
 ## Test hooks
 Set `EVAL_HOOKS=1`.

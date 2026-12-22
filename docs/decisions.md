@@ -15,7 +15,8 @@ Each one: what we chose, why, and what it costs us.
 11. **SQLite and one process.** 2,000 NDRs do not need more, and it is easy to run and explain. Cost: to run several servers, the database and per-shipment locks must move to Postgres.
 12. **Node runs TypeScript directly.** No build step. One runtime package: zod.
 13. **"Rescued" means a re-attempt is booked.** An address fix without a day is shown separately, so the number is not flattering.
-14. **gpt-oss-120b on Groq.** Fast, cheap, and its strict mode can only return our form. We call it with `fetch`, so no SDK. Cost: the free plan allows about 10 calls a minute and 100 a day; past that, the rules answer straight away.
+14. **gpt-oss-120b on Groq.** Fast, cheap, and its strict mode can only return our form. We call it with `fetch`, so no SDK. Cost: the free plan allows 100 calls a day; we wait once for up to 10 seconds, and past that the rules answer.
+15. **The AI leads, but the rules win on date words.** On 24 unseen phrasings the AI got 24 and the rules 16. But the AI once read "parso" (the day after tomorrow) as tomorrow, and it does not know today's date, so it missed "24th evening". The rules are exact on both.
 
 ## Bugs found while building
 - Hindi *main* ("I") was read as "Main Road", so "main ghar pe nahi tha" became an address.
@@ -23,4 +24,8 @@ Each one: what we chose, why, and what it costs us.
 - "12/4 MG Road" was read as 12 April.
 - "haan bhej do" after "shall I send it back?" was taken as "deliver it".
 
-The last three came from the held-out set, not from the 300 samples, which passed first time.
+- The AI read "I told you I didn't order it" as "no", so the return was not booked.
+- "Office se aane ke baad" (after office) was read as afternoon, not evening. Found by reading a live chat; every score was perfect at the time.
+- "Take me off this list" was not treated as STOP when the AI was off.
+
+Bugs two to four came from the held-out set, not from the 300 samples, which passed first time.
