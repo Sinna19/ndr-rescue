@@ -1,0 +1,25 @@
+# Decisions
+
+Each one: what we chose, why, and what it costs us.
+
+1. **The AI reads, code decides, fixed text replies.** Claude turns a message into a form (intents, day, slot). `agent.ts` decides what to do and `replies.ts` holds every sentence. So the agent cannot invent a discount or be talked into a write. Cost: replies are less chatty than free-form AI.
+2. **Addresses never go to the AI.** Legal's rule. `rules.ts` reads them locally, and anything that might be an address is held back. Cost: unusual addresses need an extra question.
+3. **Rules as a fallback, not only AI.** If Claude is slow, down or has no key, the same agent runs on the rules. Cost: two paths to maintain; the evals can run on both.
+4. **One idempotency key per NDR for a re-attempt.** The TMS accepts a second booking under a new key, so a fresh key per try would double-book. Cost: a customer who changes their mind after booking waits for a person.
+5. **Save the write before sending it.** If the server dies mid-call, the retry job finishes it with the same key.
+6. **Check shipment status before booking.** The desk may have acted meanwhile. Cost: one more request out of 30 a minute.
+7. **Always confirm, with weekday and date.** "Kal" can mean yesterday or tomorrow. Cost: one extra message.
+8. **Rate limit is split.** Background work may use 16 of the 30 requests, so a customer never waits behind a 40-page sweep. Cost: a full sweep takes about 2 to 3 minutes.
+9. **Polling is the source of truth; the webhook is a head start.** Karan said it drops events. We also re-read the NDR instead of trusting the webhook body.
+10. **STOP blocks the phone number, except in tests.** The sandbox gives test NDRs the same phone number, so one test's STOP would silence the rest. Eval chats rely on the TMS flag for that shipment.
+11. **SQLite and one process.** 2,000 NDRs do not need more, and it is easy to run and explain. Cost: to run several servers, the database and per-shipment locks must move to Postgres.
+12. **Node runs TypeScript directly.** No build step. Runtime packages: the Claude SDK and zod.
+13. **"Rescued" means a re-attempt is booked.** An address fix without a day is shown separately, so the number is not flattering.
+
+## Bugs found while building
+- Hindi *main* ("I") was read as "Main Road", so "main ghar pe nahi tha" became an address.
+- "koi landmark nahi hai" (no landmark) was saved as a landmark called "nahi".
+- "12/4 MG Road" was read as 12 April.
+- "haan bhej do" after "shall I send it back?" was taken as "deliver it".
+
+The last three came from the held-out set, not from the 300 samples, which passed first time.

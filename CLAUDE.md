@@ -7,6 +7,7 @@ language, and writes the outcome to Dellivery's TMS. India AI Open, Round 2, FDE
 - `npm start`: server on :3000 (`EVAL_HOOKS=1` enables `/api/eval/*`)
 - `npm run typecheck`, `npm test`: both must pass before every commit
 - `npm run eval`: 300 sample conversations against the in-process mock TMS
+- `npm run eval:heldout`: 54 phrasings that are not in the pilot pack
 - `npm run eval -- --live 12`: a small sample against the real sandbox (30 requests/min)
 
 ## Map
