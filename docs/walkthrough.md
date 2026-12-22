@@ -29,4 +29,5 @@ Two brands, with similar brands as a comparison. Check daily:
 - **How good is it?** On 24 phrasings neither had seen, the AI got 24 and the rules alone got 16. Do not lead with 300/300: the rules were written after reading those samples. Say that 24 is a small set and that you wrote it with AI help.
 - **Why not let the AI do everything?** It once read "parso" as tomorrow. Dates are exact, so code checks them, and the customer confirms the weekday and date.
 - **Where did AI help building it?** Claude Code wrote most of the code. Be ready to say what you checked, changed and decided. Be honest about this.
+- **What happens when the AI quota runs out?** Clear messages never use the AI. Then a second model, then the rules. The customer always gets an answer.
 - **What is weak?** Unusual addresses, no quiet hours, one server, and rescue counts are bookings until delivery data arrives.

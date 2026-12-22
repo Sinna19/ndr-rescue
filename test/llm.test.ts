@@ -21,20 +21,35 @@ test('asks Groq for strict JSON and reads the form', async () => {
   assert.equal(r.u.slot, 'evening'); assert.equal(r.u.wantsIt, true);
   assert.ok(r.inr > 0 && r.inr < 0.1);
 });
-test('a short quota wait is waited out once', async () => {
+test('a short, clear day and time does not spend an LLM call', async () => {
   let calls = 0;
-  globalThis.fetch = async () => ++calls === 1 ? reply({}, 429, { 'retry-after': '1' }) : reply(form({ slot: 'morning' }));
+  globalThis.fetch = async () => { calls++; return reply(form()); };
+  for (const t of ['tomorrow evening', 'kal shaam ko bhej do', 'நாளை மாலை', 'परसों सुबह']) await understand(t, ctx, undefined, understandLlm);
+  assert.equal(calls, 0);
+  await understand('Not tomorrow, I am travelling. Day after is good, before 11', ctx, undefined, understandLlm);
+  assert.equal(calls, 1);
+});
+test('out of quota on the first model: the second one answers', async () => {
+  const asked: string[] = [];
+  globalThis.fetch = async (_u, o) => { const m = JSON.parse(String(o!.body)).model; asked.push(m); return m.endsWith('120b') ? reply({}, 429, { 'retry-after': '1' }) : reply(form({ slot: 'morning' })); };
   assert.equal((await understand('please bring it whenever', ctx, undefined, understandLlm)).slot, 'morning');
-  assert.equal(calls, 2);
+  assert.deepEqual(asked, ['openai/gpt-oss-120b', 'openai/gpt-oss-20b']);
+  await new Promise((r) => setTimeout(r, 1050));
+});
+test('a short quota wait on every model is waited out once', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => ++calls <= 2 ? reply({}, 429, { 'retry-after': '1' }) : reply(form({ slot: 'morning' }));
+  assert.equal((await understand('please bring it whenever', ctx, undefined, understandLlm)).slot, 'morning');
+  assert.equal(calls, 3);
 });
 test('a form that does not match the schema is never used', async () => {
   globalThis.fetch = async () => reply(form({ slot: 'midnight' }));
-  assert.equal((await understand('please bring it tomorrow evening', ctx, undefined, understandLlm)).slot, 'evening');
+  assert.equal((await understand('please bring it whenever, or tomorrow evening if that suits you people', ctx, undefined, understandLlm)).slot, 'evening');
 });
 test('a date the rules can read beats the model: parso is never tomorrow', async () => {
   globalThis.fetch = async () => reply(form({ day: 'tomorrow', slot: 'evening' }));
   const { addDays, today } = await import('../src/time.ts');
-  const u = await understand('kal ghar pe nahi tha, parso shaam ko bhej do', ctx, undefined, understandLlm);
+  const u = await understand('arre kal ghar pe koi bhi nahi tha, parso shaam ko bhej do', ctx, undefined, understandLlm);
   assert.equal(u.day, addDays(today(), 2));
 });
 test('"I told you I did not order it" is a return, not a "no" to the return', async () => {
@@ -55,6 +70,6 @@ test('daily quota gone: the rules answer at once and Groq is not called again', 
   let calls = 0;
   globalThis.fetch = async () => { calls++; return reply({}, 429, { 'retry-after': '600' }); };
   const t0 = Date.now();
-  for (let i = 0; i < 3; i++) assert.equal((await understand('please bring it tomorrow evening', ctx, undefined, understandLlm)).slot, 'evening');
-  assert.equal(calls, 1); assert.ok(Date.now() - t0 < 500);
+  for (let i = 0; i < 3; i++) assert.equal((await understand('please bring it whenever, or tomorrow evening if that suits you people', ctx, undefined, understandLlm)).slot, 'evening');
+  assert.equal(calls, 2, 'once per model'); assert.ok(Date.now() - t0 < 500);
 });

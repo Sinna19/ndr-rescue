@@ -17,6 +17,7 @@ Each one: what we chose, why, and what it costs us.
 13. **"Rescued" means a re-attempt is booked.** An address fix without a day is shown separately, so the number is not flattering. The console shows rescues as a share of everyone contacted and of those who replied.
 14. **gpt-oss-120b on Groq.** Fast, cheap, and its strict mode can only return our form. We call it with `fetch`, so no SDK. Cost: the free plan allows 100 calls a day; we wait once for up to 10 seconds, and past that the rules answer.
 15. **The AI leads, but the rules win on date words.** On 24 unseen phrasings the AI got 24 and the rules 16. But the AI once read "parso" (the day after tomorrow) as tomorrow, and it does not know today's date, so it missed "24th evening". The rules are exact on both.
+16. **Built to live on a free AI quota.** A short message with a clear day and time ("kal shaam ko bhej do") is read by the rules alone. When gpt-oss-120b is out of quota, gpt-oss-20b takes over, then the rules. We also tried qwen3.8-27b as a spare: it scored 22/24, but it turned a question about online payment into a delivery booking, so we left it out. A miss that asks again is fine; a miss that invents a booking is not.
 
 ## Bugs found while building
 - Hindi *main* ("I") was read as "Main Road", so "main ghar pe nahi tha" became an address.

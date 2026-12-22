@@ -16,7 +16,9 @@ export function mayUseLlm(text: string, expecting: string | null, rules: Underst
   if (expecting && ADDRESS_STEPS.includes(expecting)) return false;
   const words = normalize(text).split(/\s+/).length;
   const plainYesNo = words <= 3 && (rules.yes || rules.no) && !rules.day && !rules.slot;
-  return !plainYesNo;
+  // "kal shaam ko bhej do": the rules read this exactly, so do not spend a call from the daily quota.
+  const plainSlot = words <= 8 && rules.day && rules.slot && !rules.no && !rules.rto && !rules.discount && !rules.abuse;
+  return !plainYesNo && !plainSlot;
 }
 
 export async function understand(text: string, ctx: Context, onUsage?: (r: LlmResult) => void, llm: LlmFn | null = config.llmEnabled ? understandLlm : null): Promise<Understanding> {

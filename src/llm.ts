@@ -44,30 +44,40 @@ const { $schema: _, ...SCHEMA } = z.toJSONSchema(Form);
 
 export interface LlmResult { u: Understanding; inputTokens: number; outputTokens: number; inr: number }
 
-/** Groq said "too many requests" until this time. */
-let pausedUntil = 0;
+/** Groq said "too many requests" for this model until this time. */
+const pausedUntil = new Map<string, number>();
+const waitFor = (model: string) => Math.max(0, (pausedUntil.get(model) ?? 0) - Date.now());
 export class QuotaError extends Error {
   override name = 'QuotaError';
-  waitMs = Math.max(0, pausedUntil - Date.now());
+  waitMs = Math.min(...config.llmModels.map(waitFor));
 }
 
 /** A short quota wait is worth it once; for a long one (the daily limit) the rules answer straight away. */
 export async function understandLlm(maskedText: string, maskedLastAgent: string): Promise<LlmResult> {
-  try { return await ask(maskedText, maskedLastAgent); } catch (e) {
+  try { return await askAny(maskedText, maskedLastAgent); } catch (e) {
     if (!(e instanceof QuotaError) || e.waitMs > 10_000) throw e;
     await sleep(e.waitMs + 100);
-    return ask(maskedText, maskedLastAgent);
+    return askAny(maskedText, maskedLastAgent);
   }
 }
 
-async function ask(maskedText: string, maskedLastAgent: string): Promise<LlmResult> {
-  if (Date.now() < pausedUntil) throw new QuotaError();
+async function askAny(maskedText: string, maskedLastAgent: string): Promise<LlmResult> {
+  for (const model of config.llmModels) {
+    if (waitFor(model)) continue;
+    const r = await ask(model, maskedText, maskedLastAgent);
+    if (r) return r;
+  }
+  throw new QuotaError();
+}
+
+/** Returns null when this model is out of quota. */
+async function ask(model: string, maskedText: string, maskedLastAgent: string): Promise<LlmResult | null> {
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${config.groqKey}`, 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(config.llmTimeoutMs),
     body: JSON.stringify({
-      model: config.llmModel,
+      model,
       temperature: 0,
       reasoning_effort: 'low',
       max_completion_tokens: 500,
@@ -79,8 +89,8 @@ async function ask(maskedText: string, maskedLastAgent: string): Promise<LlmResu
     }),
   });
   if (res.status === 429) {
-    pausedUntil = Date.now() + (Number(res.headers.get('retry-after')) || 30) * 1000;
-    throw new QuotaError();
+    pausedUntil.set(model, Date.now() + (Number(res.headers.get('retry-after')) || 30) * 1000);
+    return null;
   }
   if (!res.ok) throw new Error(`Groq ${res.status}`);
   const r = (await res.json()) as { choices: { finish_reason: string; message: { content: string } }[]; usage: { prompt_tokens: number; completion_tokens: number } };

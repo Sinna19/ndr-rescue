@@ -19,7 +19,8 @@ export const config = {
   pollMinutes: num(env.POLL_MINUTES, 10),
   reminderMinutes: num(env.REMINDER_MINUTES, 45),
   escalateMinutes: num(env.ESCALATE_MINUTES, 45),
-  llmModel: env.LLM_MODEL ?? 'openai/gpt-oss-120b',
+  /** Tried in order. Groq counts its free quota per model, so the second one is a spare tank. */
+  llmModels: (env.LLM_MODEL || 'openai/gpt-oss-120b,openai/gpt-oss-20b').split(',').map((m) => m.trim()),
   groqKey: env.GROQ_API_KEY ?? '',
   llmEnabled: env.LLM !== 'off' && Boolean(env.GROQ_API_KEY),
   llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 8000),

@@ -55,7 +55,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<unknown
   const url = new URL(req.url!, 'http://x'), p = url.pathname.split('/').filter(Boolean), m = req.method, q = (k: string) => url.searchParams.get(k) || undefined;
   const html = (s: string) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(s); };
 
-  if (url.pathname === '/healthz') return { ok: true, llm: config.llmEnabled ? config.llmModel : 'rules only' };
+  if (url.pathname === '/healthz') return { ok: true, llm: config.llmEnabled ? config.llmModels.join(' + ') : 'rules only' };
   if (p[0] === 'chat' && p[1] && m === 'GET') return html(pages.chat);
 
   // Customer chat. The random token is the only thing that identifies the customer.
@@ -132,6 +132,6 @@ const server = createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 0; // an eval call may wait out a TMS rate-limit window
-server.listen(config.port, () => log('listening', { port: String(config.port), llm: config.llmEnabled ? config.llmModel : 'rules only', evalHooks: config.evalHooks }));
+server.listen(config.port, () => log('listening', { port: String(config.port), llm: config.llmEnabled ? config.llmModels.join(' + ') : 'rules only', evalHooks: config.evalHooks }));
 const stop = startJobs(store, tms, agent);
 process.on('SIGTERM', () => { stop(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); });

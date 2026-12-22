@@ -58,7 +58,7 @@ We wrote both unseen sets ourselves, so real customers will score lower. After t
 
 **Cost:** about ₹0.03 per message read, and ₹0.06 per booked re-attempt on the 14-case sample (list price, ₹90 to the dollar, AI only).
 
-**Quota:** Groq's free plan allows 100 calls a day and 8,000 tokens a minute. Past that, the rules answer. Use a paid plan for a pilot.
+**Quota:** this runs on Groq's free plan, 100 calls a day per model. Clear messages skip the AI, which saves about a quarter of the calls. When gpt-oss-120b runs out, gpt-oss-20b takes over (23/24 on the unseen set), then the rules. A real pilot needs a paid plan.
 
 ## Test hooks
 Set `EVAL_HOOKS=1`.

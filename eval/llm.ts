@@ -14,5 +14,5 @@ export const evalLlm: LlmFn | null = !config.llmEnabled ? null : async (text, la
     }
   }
 };
-export const label = config.llmEnabled ? config.llmModel : 'rules only (no GROQ_API_KEY)';
+export const label = config.llmEnabled ? config.llmModels.join(' + ') : 'rules only (no GROQ_API_KEY)';
 export const callReport = () => config.llmEnabled ? `LLM calls: ${calls.ok} answered, ${calls.failed} fell back to the rules` : '';
