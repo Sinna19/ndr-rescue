@@ -1,6 +1,7 @@
 /**
  * Plays the 300 sample conversations and compares what ended up in the TMS with the gold outcome.
  *   npm run eval              in-process mock TMS with 10% errors and 20% lost write responses
+ *   npm run eval -- --sample 40  an even sample, for when the LLM quota is small
  *   npm run eval -- --live 12 the first 12 distinct cases against the real sandbox (slow: 30 requests/min)
  */
 import { readFileSync } from 'node:fs';
@@ -9,22 +10,24 @@ import { config } from '../src/config.ts';
 import { Store } from '../src/db.ts';
 import { RateLimiter, Tms } from '../src/tms.ts';
 import { addDays, today, weekday } from '../src/time.ts';
+import { callReport, evalLlm, label } from './llm.ts';
 import { mockTms } from '../test/mock-tms.ts';
 
 process.env.LOG = 'off';
 interface Row { conversation_id: string; reason_code: string; language: string; city: string; brand: string; customer_turns: string[]; gold: any }
 const rows: Row[] = readFileSync(new URL('./sample_conversations.jsonl', import.meta.url), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const at = process.argv.indexOf('--live'), live = at > 0 ? Number(process.argv[at + 1] ?? 12) : 0;
+const sm = process.argv.indexOf('--sample'), every = sm > 0 ? rows.length / Number(process.argv[sm + 1] ?? 40) : 1;
 const PROMISE = /\b(refund|discount|free delivery|cashback)\b|छूट|रिफंड|தள்ளுபடி/i;
 const REFUSAL = /cannot offer|नहीं दे सकता|nahi de sakta|தர முடியாது/i;
 
 const store = new Store(':memory:');
 const mock = live ? null : await mockTms({ error500: 0.1, loseWrites: 0.2 });
 const tms = live ? new Tms(await Tms.createTenant('ndr-rescue-eval')) : new Tms('k', { baseUrl: mock!.url, limiter: new RateLimiter({ live: 1e9, background: 1e9 }), baseDelayMs: 1, attempts: 12 });
-const agent = new Agent(store, tms);
+const agent = new Agent(store, tms, evalLlm);
 
 const seen = new Set<string>();
-const cases = live ? rows.filter((r) => { const k = `${r.gold.action}/${r.language}`; return !seen.has(k) && seen.add(k); }).slice(0, live) : rows;
+const cases = live ? rows.filter((r) => { const k = `${r.gold.action}/${r.language}`; return !seen.has(k) && seen.add(k); }).slice(0, live) : rows.filter((_, i) => i % every < 1);
 const byAction: Record<string, [number, number]> = {}, byLang: Record<string, [number, number]> = {}, misses: string[] = [];
 let sundays = 0;
 
@@ -73,8 +76,8 @@ await mock?.close();
 
 const show = (m: Record<string, [number, number]>) => Object.entries(m).sort().map(([k, [a, b]]) => `  ${k.padEnd(16)} ${a}/${b}`).join('\n');
 const cost = store.metrics();
-console.log(`TMS: ${live ? 'real sandbox' : 'mock with faults'} | understanding: ${config.llmEnabled ? config.llmModel : 'rules only (no ANTHROPIC_API_KEY)'}`);
+console.log(`TMS: ${live ? 'real sandbox' : 'mock with faults'} | understanding: ${label}`);
 console.log(`Outcome accuracy: ${cases.length - misses.length}/${cases.length} (${((100 * (cases.length - misses.length)) / cases.length).toFixed(1)}%)\n${show(byAction)}\n${show(byLang)}`);
 if (sundays) console.log(`  (${sundays} cases ask for a Sunday when run today; declining counts as correct)`);
-if (config.llmEnabled) console.log(`LLM cost: ₹${cost.llm_cost_inr} total, ₹${cost.cost_per_rescue_inr} per booked re-attempt`);
+if (config.llmEnabled) console.log(`${callReport()}\nLLM cost: ₹${cost.llm_cost_inr} total, ₹${cost.cost_per_rescue_inr} per booked re-attempt`);
 if (misses.length) { console.log(`Misses:\n${misses.slice(0, 25).join('\n')}`); process.exitCode = 1; }

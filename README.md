@@ -12,11 +12,11 @@ Open the console, choose a failure reason and language, and press **Start a test
 TMS ──poll + webhook──▶ NDR queue ──▶ Agent ──▶ Web chat (customer)
  ▲                                     │  ▲
  │                          understand │  │ fixed replies, 4 languages
- │                 local rules + Claude (masked text)
+ │                 local rules + LLM (masked text)
  │                                     ▼
  └── same key on every retry ── saved writes ──▶ Ops console: takeover, timeline, metrics
 ```
-Claude reads messages. Plain code decides and writes. Nothing reaches the TMS until the customer confirms it.
+The LLM (gpt-oss-120b on Groq) reads messages. Plain code decides and writes. Nothing reaches the TMS until the customer confirms it.
 
 | Requirement | Where |
 |---|---|
@@ -37,7 +37,7 @@ npm install
 cp .env.example .env
 node --env-file=.env src/server.ts
 ```
-Open http://localhost:3000. It works without a Claude key, using the built-in rules.
+Open http://localhost:3000. It works without a Groq key, using the built-in rules.
 
 ## Test it
 ```bash
@@ -46,14 +46,14 @@ npm run eval
 npm run eval:heldout
 ```
 
-Results with the **rules only** (no Claude key), against a mock TMS that fails 10% of calls and loses 20% of write responses:
+Results with the **rules only** (no LLM), against a mock TMS that fails 10% of calls and loses 20% of write responses:
 
 | Set | Score | Read it as |
 |---|---|---|
 | 300 pilot conversations | 300/300 | Not independent: the rules were written after reading these |
 | 54 new phrasings | 50/54 on the first run, 54/54 after fixes | The first-run score is the fairer one |
 
-Results with Claude switched on: _run `npm run eval` with a key and add them here_.
+Results with the LLM switched on: _run `npm run eval` with a key and add them here_.
 
 ## Test hooks
 Set `EVAL_HOOKS=1`.

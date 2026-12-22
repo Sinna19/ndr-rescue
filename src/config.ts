@@ -17,12 +17,13 @@ export const config = {
   pollMinutes: num(env.POLL_MINUTES, 10),
   reminderMinutes: num(env.REMINDER_MINUTES, 45),
   escalateMinutes: num(env.ESCALATE_MINUTES, 45),
-  llmModel: env.LLM_MODEL ?? 'claude-opus-5-6',
-  llmEnabled: env.LLM !== 'off' && Boolean(env.ANTHROPIC_API_KEY),
-  llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 12000),
+  llmModel: env.LLM_MODEL ?? 'openai/gpt-oss-120b',
+  groqKey: env.GROQ_API_KEY ?? '',
+  llmEnabled: env.LLM !== 'off' && Boolean(env.GROQ_API_KEY),
+  llmTimeoutMs: num(env.LLM_TIMEOUT_MS, 8000),
   /** USD per million tokens, for the cost-per-rescue metric. Change with the model. */
-  llmInUsd: num(env.LLM_IN_USD, 4),
-  llmOutUsd: num(env.LLM_OUT_USD, 20),
+  llmInUsd: num(env.LLM_IN_USD, 0.33),
+  llmOutUsd: num(env.LLM_OUT_USD, 0.71),
   usdInr: num(env.USD_INR, 90),
 };
 

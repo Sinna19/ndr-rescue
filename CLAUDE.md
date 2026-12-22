@@ -16,7 +16,7 @@ language, and writes the outcome to Dellivery's TMS. India AI Open, Round 2, FDE
 | `src/tms.ts` | TMS client: retries, rate limit, pagination, idempotency keys |
 | `src/understand.ts` | Customer text to a structured `Understanding` (LLM + rules) |
 | `src/rules.ts` | Offline multilingual parser; the only place addresses are parsed |
-| `src/llm.ts` | Claude call. Masked text in, JSON out |
+| `src/llm.ts` | Groq call (gpt-oss-120b). Masked text in, JSON out |
 | `src/agent.ts` | Conversation policy, write-back, reminders |
 | `src/replies.ts` | Every sentence the agent can say, in 4 languages |
 | `src/db.ts` / `src/server.ts` | SQLite / HTTP routes |

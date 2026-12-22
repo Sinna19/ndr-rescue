@@ -1,10 +1,8 @@
 /**
- * Claude reads the customer's message and fills a fixed form. It never sees an
+ * The LLM (gpt-oss-120b on Groq) reads the customer's message and fills a fixed form. It never sees an
  * address, name, phone or pincode, never writes to the customer, and never
  * triggers a write: src/agent.ts decides what to do with the form.
  */
-import Anthropic from '@anthropic-ai/sdk';
-import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { config } from './config.ts';
 import { addDays, today, weekday, type Slot } from './time.ts';
@@ -41,21 +39,42 @@ function toDay(d: z.infer<typeof Form>['day']): string | undefined {
   return addDays(today(), (WD.indexOf(d) - weekday(today()) + 7) % 7);
 }
 
-let client: Anthropic | undefined;
+const { $schema: _, ...SCHEMA } = z.toJSONSchema(Form);
 
 export interface LlmResult { u: Understanding; inputTokens: number; outputTokens: number; inr: number }
 
+/** Groq said "too many requests". Until this time every message goes to the rules, so no customer waits. */
+let pausedUntil = 0;
+export class QuotaError extends Error {
+  override name = 'QuotaError';
+  waitMs = Math.max(0, pausedUntil - Date.now());
+}
+
 export async function understandLlm(maskedText: string, maskedLastAgent: string): Promise<LlmResult> {
-  client ??= new Anthropic({ timeout: config.llmTimeoutMs, maxRetries: 1 });
-  const r = await client.messages.parse({
-    model: config.llmModel,
-    max_tokens: 2000,
-    system: SYSTEM,
-    output_config: { effort: 'low', format: zodOutputFormat(Form) },
-    messages: [{ role: 'user', content: `<agent_last_message>${maskedLastAgent}</agent_last_message>\n<customer_message>${maskedText}</customer_message>` }],
+  if (Date.now() < pausedUntil) throw new QuotaError();
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.groqKey}`, 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(config.llmTimeoutMs),
+    body: JSON.stringify({
+      model: config.llmModel,
+      temperature: 0,
+      reasoning_effort: 'low',
+      max_completion_tokens: 1000,
+      response_format: { type: 'json_schema', json_schema: { name: 'understanding', strict: true, schema: SCHEMA } },
+      messages: [
+        { role: 'system', content: SYSTEM },
+        { role: 'user', content: `<agent_last_message>${maskedLastAgent}</agent_last_message>\n<customer_message>${maskedText}</customer_message>` },
+      ],
+    }),
   });
-  if (r.stop_reason !== 'end_turn' || !r.parsed_output) throw new Error(`no usable output: ${r.stop_reason}`);
-  const f = r.parsed_output, has = (i: (typeof f.intents)[number]) => f.intents.includes(i) || undefined;
+  if (res.status === 429) {
+    pausedUntil = Date.now() + (Number(res.headers.get('retry-after')) || 30) * 1000;
+    throw new QuotaError();
+  }
+  if (!res.ok) throw new Error(`Groq ${res.status}`);
+  const r = (await res.json()) as { choices: { finish_reason: string; message: { content: string } }[]; usage: { prompt_tokens: number; completion_tokens: number } };
+  const f = Form.parse(JSON.parse(r.choices[0]!.message.content)), has = (i: (typeof f.intents)[number]) => f.intents.includes(i) || undefined;
   const u: Understanding = {
     lang: f.language === 'unclear' ? undefined : f.language,
     yes: has('yes'), no: has('no'), wantsIt: has('wants_delivery'), rto: has('return_or_not_ordered'), prepaid: has('pay_online'),
@@ -64,6 +83,6 @@ export async function understandLlm(maskedText: string, maskedLastAgent: string)
     faq: has('asks_who_you_are') ? 'who' : has('asks_amount') ? 'amount' : has('asks_what_item') ? 'what' : has('asks_when') ? 'when' : undefined,
     day: toDay(f.day), slot: f.slot === 'none' || f.slot === 'any' ? undefined : (f.slot as Slot), anySlot: f.slot === 'any' || undefined,
   };
-  const { input_tokens: i, output_tokens: o } = r.usage;
+  const { prompt_tokens: i, completion_tokens: o } = r.usage;
   return { u, inputTokens: i, outputTokens: o, inr: ((i * config.llmInUsd + o * config.llmOutUsd) / 1e6) * config.usdInr };
 }

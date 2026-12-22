@@ -4,7 +4,7 @@
  *   node eval/heldout.ts
  */
 import { Agent } from '../src/agent.ts';
-import { config } from '../src/config.ts';
+import { callReport, evalLlm, label } from './llm.ts';
 import { Store } from '../src/db.ts';
 import { RateLimiter, Tms } from '../src/tms.ts';
 import { addDays, setClock, today } from '../src/time.ts';
@@ -72,7 +72,7 @@ const cases: [string, string, string[], Want][] = [
 ];
 
 const store = new Store(':memory:'), mock = await mockTms({ error500: 0.1, loseWrites: 0.2 });
-const agent = new Agent(store, new Tms('k', { baseUrl: mock.url, limiter: new RateLimiter({ live: 1e9, background: 1e9 }), baseDelayMs: 1, attempts: 12 }));
+const agent = new Agent(store, new Tms('k', { baseUrl: mock.url, limiter: new RateLimiter({ live: 1e9, background: 1e9 }), baseDelayMs: 1, attempts: 12 }), evalLlm);
 let good = 0;
 for (const [reason, lang, turns, w] of cases) {
   const n = mock.add({ reason_code: reason, customer: { name: 'Test Customer', phone: '9167021521', preferred_language: lang } }), c = await agent.start(n, 'eval');
@@ -91,5 +91,6 @@ for (const [reason, lang, turns, w] of cases) {
   if (bad.length) console.log(`MISS ${reason}/${lang}: ${bad.join('; ')}\n   ${chat.join('\n   ')}`); else good++;
 }
 await mock.close();
-console.log(`Held-out: ${good}/${cases.length} (${config.llmEnabled ? config.llmModel : 'rules only'})`);
+console.log(`Held-out: ${good}/${cases.length} (${label})`);
+if (callReport()) console.log(callReport());
 if (good < cases.length) process.exitCode = 1;
