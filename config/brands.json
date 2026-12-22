@@ -1,0 +1,9 @@
+{
+  "default": {
+    "tone": "warm",
+    "allowed_actions": ["reattempt", "address", "prepaid", "rto"],
+    "languages": ["en", "hi", "hinglish", "ta"]
+  },
+  "Lenskart Lite": { "tone": "formal" },
+  "Wakefit": { "tone": "formal" }
+}
