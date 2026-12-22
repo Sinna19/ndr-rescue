@@ -117,6 +117,21 @@ test('brand rules: an action that is switched off goes to a person', async () =>
   const b = brandConfig('Plum'); const i = b.allowed_actions.indexOf('prepaid'); b.allowed_actions.splice(i, 1);
   try { await c.tell('can I pay by UPI'); assert.equal(c.conv().status, 'needs_human'); assert.equal(m.ship(c.awb).payment_mode, 'COD'); } finally { b.allowed_actions.splice(i, 0, 'prepaid'); }
 });
+test('outreach stops at the demo cap; test chats do not count towards it', async () => {
+  const { outreachOnce } = await import('../src/jobs.ts');
+  const { config } = await import('../src/config.ts');
+  config.outreachMax = 2;
+  try {
+    await begin();
+    for (let i = 0; i < 4; i++) store.saveNdr(m.add());
+    for (let i = 0; i < 4; i++) await outreachOnce(store, agent);
+    assert.equal(store.metrics('live').contacted, 2);
+  } finally { config.outreachMax = 0; }
+});
+test('rescues are also shown as a share of the people who replied', async () => {
+  await begin(); const c = await begin(); await c.tell('tomorrow evening'); await c.tell('yes');
+  const x = store.metrics(); assert.equal(x.rescued_pct, 50); assert.equal(x.rescued_of_replied_pct, 100);
+});
 test('mask covers known values and patterns', () => {
   assert.equal(mask('Ravi at 12, MG Road, 560 038, 9876543210, r@okaxis', { name: 'Ravi K', line1: '12, MG Road' }), '[NAME] at [ADDRESS], [PINCODE], [PHONE], [EMAIL]');
 });

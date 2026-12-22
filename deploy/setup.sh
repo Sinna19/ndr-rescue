@@ -5,6 +5,7 @@ HOST=$1; APP=/opt/ndr-rescue
 umask 077; cat > /etc/ndr-rescue.env; umask 022
 cat >> /etc/ndr-rescue.env <<EOF
 EVAL_HOOKS=1
+OUTREACH_MAX=60
 PUBLIC_URL=https://$HOST
 DB_PATH=/var/lib/ndr-rescue/ndr.db
 EOF

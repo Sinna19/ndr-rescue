@@ -2,7 +2,7 @@
 
 An agent that messages customers after a failed cash-on-delivery attempt, fixes the problem in English, Hinglish, Hindi or Tamil, and writes the result to Dellivery's transport system (TMS). Built for India AI Open, Round 2, Forward Deployed Engineer · Build.
 
-**Live:** _add your link_ · [Discovery note](docs/discovery.md) · [Decisions](docs/decisions.md)
+**Live:** https://ndr-rescue-34818309.indonesiacentral.cloudapp.azure.com · [Discovery note](docs/discovery.md) · [Decisions](docs/decisions.md)
 
 ## Try it
 Open the console, choose a failure reason and language, and press **Start a test chat**. The customer's chat opens in a new tab and the conversation appears on the desk. **Simulate no reply** runs the reminder and hand-over steps without waiting.
@@ -74,10 +74,16 @@ curl -fsSL https://raw.githubusercontent.com/Sinna19/ndr-rescue/main/deploy/azur
 ```
 We use a VM, not App Service, because App Service keeps files on a network drive, where SQLite is prone to locking errors.
 
+To install the latest `main` on that server, from Cloud Shell:
+```bash
+az vm run-command invoke -g ndr-rescue -n ndr-rescue --command-id RunShellScript --scripts "curl -fsSL https://raw.githubusercontent.com/Sinna19/ndr-rescue/main/deploy/update.sh | bash" --query "value[0].message" -o tsv
+```
+
 **Elsewhere:** Any host that builds a `Dockerfile` works. It needs port 3000, a disk mounted at `/data`, the variables in `.env.example`, and a health check on `/healthz`. The server used about 105 MB of memory at its peak with 45 seconds of live outreach. `render.yaml` sets this up on Render's paid plan. Keep the disk: without it a restart forgets the chats. Run one instance only. Set `CONSOLE_PASSWORD` unless you want the console open.
 
 ## Known limits
 - The chat is a web page, not real WhatsApp.
 - After a booking, changes go to a person.
 - No quiet hours yet.
+- The live demo stops after messaging 60 seeded customers, because they can never reply.
 - Eval chats do not survive a restart, because their TMS key is kept only in memory.

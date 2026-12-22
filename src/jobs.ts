@@ -15,6 +15,11 @@ function every(ms: number, name: string, f: () => Promise<unknown>) {
   return () => { on = false; clearTimeout(timer); };
 }
 
+export async function outreachOnce(store: Store, agent: Agent) {
+  if (config.outreachMax && store.metrics('live').contacted >= config.outreachMax) return;
+  for (const n of store.uncontacted(1)) { await agent.start(n, 'live'); store.markContacted(n.awb); }
+}
+
 export function startJobs(store: Store, tms: Tms, agent: Agent) {
   const jobs = [
     every(20_000, 'retry writes', () => agent.retryPending()),
@@ -29,9 +34,7 @@ export function startJobs(store: Store, tms: Tms, agent: Agent) {
       log('poll_done', { fresh, backlog: store.backlog() });
     }));
     // Newest failure first, so a backlog never delays someone who can still be reached in 30 minutes.
-    jobs.push(every(Math.round(60_000 / config.outreachPerMin), 'outreach', async () => {
-      for (const n of store.uncontacted(1)) { await agent.start(n, 'live'); store.markContacted(n.awb); }
-    }));
+    jobs.push(every(Math.round(60_000 / config.outreachPerMin), 'outreach', () => outreachOnce(store, agent)));
   }
   return () => jobs.forEach((s) => s());
 }

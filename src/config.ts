@@ -14,6 +14,8 @@ export const config = {
   /** Automatic outreach to every open NDR. Off = only demo/eval conversations. */
   outreach: env.OUTREACH !== '0',
   outreachPerMin: num(env.OUTREACH_PER_MIN, 8),
+  /** Stop after this many customers; 0 = no limit. For a demo, where seeded customers can never reply. */
+  outreachMax: num(env.OUTREACH_MAX, 0),
   pollMinutes: num(env.POLL_MINUTES, 10),
   reminderMinutes: num(env.REMINDER_MINUTES, 45),
   escalateMinutes: num(env.ESCALATE_MINUTES, 45),

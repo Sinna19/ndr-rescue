@@ -14,7 +14,7 @@ Each one: what we chose, why, and what it costs us.
 10. **STOP blocks the phone number, except in tests.** The sandbox gives test NDRs the same phone number, so one test's STOP would silence the rest. Eval chats rely on the TMS flag for that shipment.
 11. **SQLite and one process.** 2,000 NDRs do not need more, and it is easy to run and explain. Cost: to run several servers, the database and per-shipment locks must move to Postgres.
 12. **Node runs TypeScript directly.** No build step. One runtime package: zod.
-13. **"Rescued" means a re-attempt is booked.** An address fix without a day is shown separately, so the number is not flattering.
+13. **"Rescued" means a re-attempt is booked.** An address fix without a day is shown separately, so the number is not flattering. The console shows rescues as a share of everyone contacted and of those who replied.
 14. **gpt-oss-120b on Groq.** Fast, cheap, and its strict mode can only return our form. We call it with `fetch`, so no SDK. Cost: the free plan allows 100 calls a day; we wait once for up to 10 seconds, and past that the rules answer.
 15. **The AI leads, but the rules win on date words.** On 24 unseen phrasings the AI got 24 and the rules 16. But the AI once read "parso" (the day after tomorrow) as tomorrow, and it does not know today's date, so it missed "24th evening". The rules are exact on both.
 

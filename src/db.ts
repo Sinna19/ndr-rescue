@@ -147,12 +147,13 @@ export class Store {
     const inr = this.one<{ n: number }>(`SELECT coalesce(sum(u.inr),0) n FROM llm_usage u JOIN conversations c ON c.id=u.conversation_id ${source ? 'WHERE c.source=?' : ''}`, ...(source ? [source] : []))!.n;
     const median = (xs: number[]) => { const s = xs.sort((x, y) => x - y); return s.length ? Math.round(s[Math.floor((s.length - 1) / 2)]! / 60000) : null; };
     const n = (f: (r: any) => boolean) => rows.filter(f).length;
-    const contacted = rows.length, rescued = n((r) => r.outcome === 'reattempt');
+    const contacted = rows.length, rescued = n((r) => r.outcome === 'reattempt'), replied = n((r) => r.last_customer_at);
+    const pct = (part: number, of: number) => of ? Math.round((1000 * part) / of) / 10 : 0;
     const outcomes: Record<string, number> = {};
     for (const r of rows) if (r.outcome) outcomes[r.outcome] = (outcomes[r.outcome] ?? 0) + 1;
     return {
-      contacted, replied: n((r) => r.last_customer_at), resolved: n((r) => r.resolved_at), rescued,
-      rescued_pct: contacted ? Math.round((1000 * rescued) / contacted) / 10 : 0,
+      contacted, replied, resolved: n((r) => r.resolved_at), rescued,
+      rescued_pct: pct(rescued, contacted), rescued_of_replied_pct: pct(rescued, replied),
       returned: n((r) => r.status === 'returned'), needs_human: n((r) => r.status === 'needs_human'), opted_out: n((r) => r.status === 'opted_out'),
       median_minutes_to_resolve: median(rows.filter((r) => r.resolved_at).map((r) => r.resolved_at - r.created_at)),
       median_minutes_failure_to_contact: median(rows.map((r) => r.created_at - Date.parse(r.failed_at)).filter((x) => x >= 0)),
