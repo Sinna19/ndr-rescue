@@ -27,10 +27,14 @@ export async function understand(text: string, ctx: Context, onUsage?: (r: LlmRe
     onUsage?.(r);
     const u: Understanding = {};
     for (const [k, v] of Object.entries(r.u)) if (v !== undefined) (u as Record<string, unknown>)[k] = v;
-    // The model leads. Two things are kept from the rules even if the model missed them:
-    // the language of an Indic script, and a request for money (so the "no discounts" line is always said).
+    // The model leads, but the rules win where they are exact: the script a message is written in, a request
+    // for money (so the "no discounts" line is always said), and a date word ("parso" is a fixed day).
     if (rules.lang === 'hi' || rules.lang === 'ta') u.lang = rules.lang;
+    else if (u.lang === 'hi') u.lang = 'hinglish';
     if (rules.discount) u.discount = true;
+    if (rules.day) u.day = rules.day;
+    if (rules.faq) u.faq ??= rules.faq;
+    if (u.rto) u.no = undefined; // "I told you, I never ordered it" agrees with the return
     return u;
   } catch (e) {
     log('llm_fallback', { why: (e as Error).name });

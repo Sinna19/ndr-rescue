@@ -21,18 +21,40 @@ test('asks Groq for strict JSON and reads the form', async () => {
   assert.equal(r.u.slot, 'evening'); assert.equal(r.u.wantsIt, true);
   assert.ok(r.inr > 0 && r.inr < 0.1);
 });
-test('out of quota: uses the rules at once and stops calling until Groq says so', async () => {
+test('a short quota wait is waited out once', async () => {
   let calls = 0;
-  globalThis.fetch = async () => { calls++; return reply({ error: {} }, 429, { 'retry-after': '1' }); };
-  const t0 = Date.now();
-  for (let i = 0; i < 3; i++) assert.equal((await understand('please bring it tomorrow evening', ctx, undefined, understandLlm)).slot, 'evening');
-  assert.equal(calls, 1); assert.ok(Date.now() - t0 < 500);
-  await new Promise((r) => setTimeout(r, 1050));
-  globalThis.fetch = async () => { calls++; return reply(form()); };
-  await understand('please bring it tomorrow evening', ctx, undefined, understandLlm);
+  globalThis.fetch = async () => ++calls === 1 ? reply({}, 429, { 'retry-after': '1' }) : reply(form({ slot: 'morning' }));
+  assert.equal((await understand('please bring it whenever', ctx, undefined, understandLlm)).slot, 'morning');
   assert.equal(calls, 2);
 });
 test('a form that does not match the schema is never used', async () => {
   globalThis.fetch = async () => reply(form({ slot: 'midnight' }));
   assert.equal((await understand('please bring it tomorrow evening', ctx, undefined, understandLlm)).slot, 'evening');
+});
+test('a date the rules can read beats the model: parso is never tomorrow', async () => {
+  globalThis.fetch = async () => reply(form({ day: 'tomorrow', slot: 'evening' }));
+  const { addDays, today } = await import('../src/time.ts');
+  const u = await understand('kal ghar pe nahi tha, parso shaam ko bhej do', ctx, undefined, understandLlm);
+  assert.equal(u.day, addDays(today(), 2));
+});
+test('"I told you I did not order it" is a return, not a "no" to the return', async () => {
+  globalThis.fetch = async () => reply(form({ intents: ['no', 'return_or_not_ordered'], day: 'none', slot: 'none' }));
+  const u = await understand('I told you I did not order it at all', { ...ctx, expecting: 'confirm' }, undefined, understandLlm);
+  assert.equal(u.rto, true); assert.equal(u.no, undefined);
+});
+test('Hindi in Roman letters is answered in Hinglish, even if the model says "hi"', async () => {
+  globalThis.fetch = async () => reply(form({ language: 'hi' }));
+  assert.equal((await understand('parso office se aane ke baad bhijwa dena', ctx, undefined, understandLlm)).lang, 'hinglish');
+});
+test('a politely worded opt-out works even without the model', async () => {
+  for (const t of ['please take me off this list', 'I do not want these texts', 'remove my number please', 'mujhe message mat bhejo']) assert.equal((await understand(t, ctx, undefined, null)).stop, true, t);
+  for (const t of ['I do not want this order', 'take it off my hands tomorrow evening', 'message me when you arrive tomorrow']) assert.notEqual((await understand(t, ctx, undefined, null)).stop, true, t);
+});
+// Last, because it leaves the client paused.
+test('daily quota gone: the rules answer at once and Groq is not called again', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return reply({}, 429, { 'retry-after': '600' }); };
+  const t0 = Date.now();
+  for (let i = 0; i < 3; i++) assert.equal((await understand('please bring it tomorrow evening', ctx, undefined, understandLlm)).slot, 'evening');
+  assert.equal(calls, 1); assert.ok(Date.now() - t0 < 500);
 });

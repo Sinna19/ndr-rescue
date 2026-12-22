@@ -53,7 +53,8 @@ export function isStop(raw: string): boolean {
     || /\b(don'?t|do not|never|dont) (ever )?(message|msg|text|contact|whatsapp|send me (any |more )*(message|msg|text)s?)/.test(t)
     || /\b(message|messages|msg|msgs|sms)( \w+)? (mat|band|bandh|na) ?(kar|bhej|kij|karna)/.test(t)
     || /\b(mat bhejo|bhejna band|bhejna bandh)\b.*\b(message|msg)|\b(message|msg)s? (bhejna )?(band|bandh|mat)\b/.test(t)
-    || /\b(unsubscribe|opt me out|remove my number|mera number hata)/.test(t)
+    || /\b(unsubscribe|opt me out|remove my number|mera number hata|(take|remove) me (off|from) (this|the|your) list)/.test(t)
+    || /\b(don'?t|do not|dont) want (any |more |these |your )+(message|msg|text|sms)/.test(t)
     || /(मैसेज|मेसेज|संदेश|मेसज)[^.।]{0,14}(मत|बंद|ना भेज|न भेज)|(मत भेजो|भेजना बंद)[^.।]*(मैसेज|संदेश)/.test(t)
     || /(மெசேஜ்|மெசேஜ|செய்தி|தகவல்)[^.]{0,16}(அனுப்பாதீர்|அனுப்பாதே|அனுப்ப வேண்டாம்|நிறுத்து|வேண்டாம்)|^(நிறுத்து|நிறுத்துங்கள்|நிறுத்தவும்)[\s.!]*$/.test(t);
 }
